@@ -9,6 +9,14 @@ export const DEAL_TRANSACTION_KEYS = new Set([
   'crm:deal-field-history:v1', 'crm:deal-notifications:v1', 'crm:tasks:v1',
 ]);
 
+/* A previewed pipeline import commits all related collections together. It is
+   additive and has its own operation id; no single deal revision owns it. */
+export const PIPELINE_TRANSACTION_KEYS = new Set([
+  'crm:companies:v1', 'crm:contacts:v1', 'crm:deals:v1', 'crm:leads:v1', 'crm:payments:v1',
+  'crm:company-team:v1', 'crm:sales-team:v1', 'crm:deal-stage-history:v1', 'crm:lead-stage-history:v1',
+  'crm:deal-field-history:v1', 'crm:activities:v1',
+]);
+
 /** Top-level records whose removal is an administrator-only operation. */
 export const ADMIN_DELETE_KEYS = new Set([
   'crm:companies:v1', 'crm:contacts:v1', 'crm:deals:v1', 'crm:employees:v1',

@@ -247,7 +247,7 @@ export function openPaymentForm(payment = null, { presets = {}, onSaved = null }
   const deal = searchSelect(recordOptions(store.deals, 'Выберите сделку'), data.dealId || '');
   deal.input.required = true;
   const fiscalYear = textInput({ value: data.fiscalYear, type: 'number', min: 2000, max: 2200, required: true });
-  const quarter = makeSelect(['Q1', 'Q2', 'Q3', 'Q4'].map((q) => ({ value: q, label: q })), data.quarter);
+  const quarter = makeSelect([{ value: '', label: 'Не указан' }, ...['Q1', 'Q2', 'Q3', 'Q4'].map((q) => ({ value: q, label: q }))], data.quarter);
   const amount = textInput({ value: data.amount ?? '', type: 'number', min: 0, step: '0.01', required: true });
   const type = makeSelect(dictOptions('paymentTypes', data.type || 'Лицензия'), data.type || 'Лицензия');
   const status = makeSelect(dictOptions('paymentStatuses', data.status || 'Прогноз'), data.status || 'Прогноз');

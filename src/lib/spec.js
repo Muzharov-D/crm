@@ -140,7 +140,9 @@ export function normalizePayment(raw = {}) {
     ...raw,
     id: clean(raw.id), dealId: clean(raw.dealId),
     fiscalYear: Number.isInteger(fiscalYear) && fiscalYear >= 2000 && fiscalYear <= 2200 ? fiscalYear : current.fiscalYear,
-    quarter: ['Q1', 'Q2', 'Q3', 'Q4'].includes(raw.quarter) ? raw.quarter : current.quarter,
+    // Annual-only imports may not know the quarter. Preserve that unknown
+    // instead of silently assigning the current quarter and inventing timing.
+    quarter: raw.quarter === '' ? '' : ['Q1', 'Q2', 'Q3', 'Q4'].includes(raw.quarter) ? raw.quarter : current.quarter,
     amount: Number.isFinite(Number(raw.amount)) ? Math.max(0, Number(raw.amount)) : 0,
     type: clean(raw.type) || 'Лицензия', status: clean(raw.status) || 'Прогноз',
     probability: ['Высокая', 'Средняя', 'Низкая'].includes(raw.probability) ? raw.probability : '',

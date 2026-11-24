@@ -80,6 +80,7 @@ import {
   parseMoney, parseDateLoose, matchStatus, matchStage, matchBilling, parseTerm,
   customCellValues,
 } from './csv.js';
+import { PIPELINE_IMPORT_KIND } from './pipeline-import.js';
 
 const KV = {
   settings: 'crm:settings:v1',
@@ -2067,10 +2068,10 @@ class Store extends EventTarget {
     return true;
   }
 
-  async #saveAtomic(entries, { dealId, expectedRevision, operationId } = {}) {
+  async #saveAtomic(entries, { dealId, expectedRevision, operationId, mode } = {}) {
     if (typeof puter.crm?.transaction === 'function') {
       const result = await puter.crm.transaction({
-        dealId, expectedRevision, operationId,
+        dealId, expectedRevision, operationId, mode,
         writes: entries.map(([key, value]) => ({ key, value: JSON.stringify(value) })),
       });
       if (!result?.duplicate) {
@@ -3518,6 +3519,64 @@ class Store extends EventTarget {
   }
 
   /* ---------- export / import ---------- */
+
+  /** Commit a previewed full-pipeline import as one consistent, retry-safe plan. */
+  async applyPipelineImport(plan) {
+    this.#assertWritable();
+    if (plan?.kind !== PIPELINE_IMPORT_KIND || !plan.collections || !Array.isArray(plan.rows)) {
+      throw new Error('Некорректный план импорта пайплайна');
+    }
+    const keys = ['companies', 'contacts', 'deals', 'leads', 'payments', 'companyTeam', 'salesTeam', 'dealStageHistory', 'leadStageHistory', 'activities'];
+    const snapshot = Object.fromEntries([...keys, 'dealFieldHistory'].map((key) => [key, structuredClone(this[key])]));
+    const before = Object.fromEntries(keys.map((key) => [key, new Map(this[key].map((row) => [row.id, structuredClone(row)]))]));
+    const incoming = (key) => Array.isArray(plan.collections[key]) ? plan.collections[key] : [];
+    // Import is additive: a manager must never turn it into a deletion path.
+    for (const key of ['companies', 'contacts', 'deals', 'leads', 'payments']) {
+      const remaining = new Set(incoming(key).map((row) => row?.id));
+      for (const id of before[key].keys()) {
+        if (!remaining.has(id)) throw new Error('Импорт не может удалять существующие записи');
+      }
+    }
+    try {
+      for (const key of keys) this[key] = structuredClone(incoming(key));
+      this.companies = normalizeAll(this.companies, normalizeCompany);
+      this.contacts = normalizeAll(this.contacts, normalizeContact);
+      this.leads = normalizeAll(this.leads, normalizeLead);
+      this.deals = normalizeAll(this.deals, (d) => normalizeDeal(d, this.#dealStageContext()));
+      this.payments = normalizeAll(this.payments, normalizePayment);
+      this.companyTeam = normalizeAll(this.companyTeam, normalizeCompanyTeam);
+      this.salesTeam = normalizeSalesTeam(this.salesTeam);
+      this.activities = normalizeAll(this.activities, normalizeActivity);
+      this.dealStageHistory = migrateDealHistory(this.deals, this.dealStageHistory);
+      this.leadStageHistory = migrateLeadHistory(this.leads, this.leadStageHistory);
+      const now = Date.now();
+      for (const row of plan.rows.filter((r) => r.action === 'update' && r.id)) {
+        const entity = row.entity === 'leads' ? 'leads' : 'deals';
+        const record = this[entity].find((item) => item.id === row.id);
+        const previous = before[entity].get(row.id);
+        if (!record || !previous) continue;
+        if (entity === 'deals') {
+          record.revision = Math.max(1, previous.revision || 1) + 1;
+          this.#fieldHistory(record, previous, Object.keys(record), now, 'Импорт пайплайна');
+        } else this.#entityHistory('lead', record, previous, Object.keys(record), now);
+      }
+      for (const key of ['companies', 'contacts']) {
+        for (const record of this[key]) {
+          const previous = before[key].get(record.id);
+          if (previous) this.#entityHistory(key === 'companies' ? 'company' : 'contact', record, previous, Object.keys(record), now);
+        }
+      }
+      this.#syncDealTotals();
+      this.#emit();
+      const entries = [...keys.map((key) => [KV[key], this[key]]), [KV.dealFieldHistory, this.dealFieldHistory]];
+      await this.#saveAtomic(entries, { mode: 'pipeline-import', operationId: plan.operationId });
+      return plan.summary;
+    } catch (error) {
+      Object.assign(this, snapshot);
+      this.#emit();
+      throw error;
+    }
+  }
 
   exportAll() {
     return {

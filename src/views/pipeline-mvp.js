@@ -9,7 +9,8 @@ import { openDealClosureForm } from '../ui/deal-forms.js';
 import { pageHead, actionButton, emptyState, facts, avandokEmpty, money } from '../ui/mvp-bits.js';
 import { field, textInput, searchSelect } from '../ui/forms.js';
 import { customFieldInputs } from '../ui/custom-fields.js';
-import { exportXlsx, importPipelineXlsx } from '../lib/xlsx.js';
+import { exportXlsx } from '../lib/xlsx.js';
+import { openPipelineImport } from '../ui/pipeline-import.js';
 import { formatDate, fuzzyIncludes, todayISO, uid } from '../lib/util.js';
 import { confirmDialog } from '../ui/modal.js';
 import { toast } from '../ui/toast.js';
@@ -95,12 +96,9 @@ export function pipelineMvpView({ params, navigate }) {
     const closed = el('label.check-label', {}, el('input', { type: 'checkbox', checked: state.showClosed,
       onchange: (event) => { state.showClosed = event.target.checked; renderResults(); } }), ' Показывать закрытые');
     const file = el('input', { type: 'file', accept: '.xlsx', hidden: true, onchange: async (event) => {
-      const selected = event.target.files[0]; if (!selected) return;
-      try {
-        await store.saveSnapshot('XLSX импорт пайплайна');
-        const result = await importPipelineXlsx(selected);
-        toast(`Импорт завершён: создано ${result.created}, обновлено ${result.updated}, пропущено ${result.skipped}`, { icon: 'check' });
-      } catch (error) { console.error(error); toast(`Не удалось импортировать XLSX: ${error.message}`, { icon: 'alert' }); }
+      const selected = event.target.files[0];
+      event.target.value = '';
+      if (selected) await openPipelineImport(selected);
     } });
     const layoutButtons = el('div.segmented', {},
       actionButton('Канбан', () => { state.layout = 'board'; syncLayout(); renderResults(); }, { attrs: { 'aria-pressed': 'false', 'data-layout': 'board' } }),
@@ -537,7 +535,7 @@ export function pipelineMvpView({ params, navigate }) {
   }
 
   function paymentsEditor(deal) {
-    const rows = store.paymentsFor(deal.id).sort((a, b) => a.fiscalYear - b.fiscalYear || a.quarter.localeCompare(b.quarter));
+    const rows = store.paymentsFor(deal.id).sort((a, b) => a.fiscalYear - b.fiscalYear || (a.quarter || 'Q9').localeCompare(b.quarter || 'Q9'));
     const probability = (payment) => el('select.select', {
       disabled: !canWrite(store.user), 'aria-label': `Вероятность платежа ${payment.quarter} ФГ${payment.fiscalYear}`,
       dataset: { focusKey: `payment-probability-${payment.id}` },
@@ -551,7 +549,7 @@ export function pipelineMvpView({ params, navigate }) {
     return el('section.detail-section', {}, el('div.section-head', {}, el('h2.section-title', {}, `Реестр платежей · ${rows.length}`),
       canWrite(store.user) && actionButton('Добавить платёж', () => openPaymentForm(null, { presets: { dealId: deal.id } }), { primary: true, iconName: 'plus' })),
       el('div.table-wrap', {}, el('table.data-table.compact', {}, el('thead', {}, el('tr', {}, ['ФГ', 'Квартал', 'Сумма без НДС', 'Тип', 'Статус', 'Вероятность', 'Оплата', 'Акт', ''].map((label) => el('th', {}, label)))),
-        el('tbody', {}, rows.length ? rows.map((payment) => el('tr', {}, el('td', {}, `ФГ${String(payment.fiscalYear).slice(-2)}`), el('td', {}, payment.quarter),
+        el('tbody', {}, rows.length ? rows.map((payment) => el('tr', {}, el('td', {}, `ФГ${String(payment.fiscalYear).slice(-2)}`), el('td', {}, payment.quarter || 'Не указан'),
           el('td.num', {}, money(payment.amount)), el('td', {}, payment.type), el('td', {}, payment.status), el('td', {}, probability(payment)),
           el('td', {}, formatDate(payment.paymentDate) || '—'), el('td', {}, formatDate(payment.actDate) || '—'),
           el('td.row-actions', {}, canWrite(store.user) && actionButton('Изменить', () => openPaymentForm(payment), { iconName: 'pencil' }),

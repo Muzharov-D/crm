@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { parseUsers, canWrite, removesRecords, DEAL_TRANSACTION_KEYS } from '../server/access.js';
+import { parseUsers, canWrite, removesRecords, DEAL_TRANSACTION_KEYS, PIPELINE_TRANSACTION_KEYS } from '../server/access.js';
 import { auditForKV, appendAudit, AUDIT_LIMIT } from '../server/audit.js';
 
 describe('server roles', () => {
@@ -24,6 +24,13 @@ describe('server roles', () => {
     expect(DEAL_TRANSACTION_KEYS.has('crm:tasks:v1')).toBe(true);
     expect(DEAL_TRANSACTION_KEYS.has('crm:deal-notifications:v1')).toBe(true);
     expect(DEAL_TRANSACTION_KEYS.has('crm:audit:v1')).toBe(false);
+  });
+
+  it('allows every pipeline relation but never settings or audit in import transactions', () => {
+    expect(PIPELINE_TRANSACTION_KEYS.has('crm:companies:v1')).toBe(true);
+    expect(PIPELINE_TRANSACTION_KEYS.has('crm:lead-stage-history:v1')).toBe(true);
+    expect(PIPELINE_TRANSACTION_KEYS.has('crm:settings:v1')).toBe(false);
+    expect(PIPELINE_TRANSACTION_KEYS.has('crm:audit:v1')).toBe(false);
   });
 });
 
@@ -193,10 +200,41 @@ describe('API administrator-only deletion enforcement', () => {
     expect(JSON.parse(stored.body.value)).toHaveLength(1);
   });
 
+  it('commits a pipeline import without a single-deal revision and still forbids manager deletion', async () => {
+    const deals = JSON.parse((await api('/api/kv/crm:deals:v1')).body.value);
+    const imported = [...deals, { id: 'deal-imported', name: 'Импортированная', revision: 1 }];
+    const companies = [{ id: 'company-imported', name: 'Новый контрагент' }];
+    const result = await api('/api/transaction', {
+      method: 'POST', cookie: cookies.manager,
+      body: {
+        mode: 'pipeline-import', operationId: 'pipeline-api-import-1',
+        writes: [
+          { key: 'crm:deals:v1', value: JSON.stringify(imported) },
+          { key: 'crm:companies:v1', value: JSON.stringify(companies) },
+        ],
+      },
+    });
+    expect(result).toMatchObject({ status: 200, body: { ok: true } });
+    expect(JSON.parse((await api('/api/kv/crm:deals:v1')).body.value).some((deal) => deal.id === 'deal-imported')).toBe(true);
+
+    const removal = await api('/api/transaction', {
+      method: 'POST', cookie: cookies.manager,
+      body: {
+        mode: 'pipeline-import', operationId: 'pipeline-api-delete-1',
+        writes: [
+          { key: 'crm:deals:v1', value: JSON.stringify(imported) },
+          { key: 'crm:companies:v1', value: '[]' },
+        ],
+      },
+    });
+    expect(removal).toMatchObject({ status: 403, body: { error: 'admin_only' } });
+    expect(JSON.parse((await api('/api/kv/crm:companies:v1')).body.value)).toHaveLength(1);
+  });
+
   it('still allows an administrator to remove a record', async () => {
     const deals = JSON.parse((await api('/api/kv/crm:deals:v1')).body.value);
     const result = await api('/api/kv/crm:deals:v1', {
-      method: 'PUT', body: { value: JSON.stringify(deals.filter((deal) => deal.id !== 'deal-2')) },
+      method: 'PUT', body: { value: JSON.stringify(deals.filter((deal) => deal.id === 'deal-1')) },
     });
     expect(result.status).toBe(200);
     const stored = await api('/api/kv/crm:deals:v1');

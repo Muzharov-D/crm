@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { openStorage, cleanKey, cleanPath } from './storage.js';
 import { mergeValue } from './merge.js';
 import {
-  parseUsers, canWrite, readTokenFrom, agentMayRead, removesRecords, DEAL_TRANSACTION_KEYS,
+  parseUsers, canWrite, readTokenFrom, agentMayRead, removesRecords, DEAL_TRANSACTION_KEYS, PIPELINE_TRANSACTION_KEYS,
 } from './access.js';
 import { auditForKV, appendAudit, AUDIT_KEY } from './audit.js';
 import { runOverdue, startOverdueScheduler } from './overdue.js';
@@ -238,14 +238,17 @@ app.use('/api', (req, res, next) => {
 
 app.post('/api/transaction', express.json({ limit: '25mb' }), async (req, res, next) => {
   const writes = Array.isArray(req.body?.writes) ? req.body.writes : [];
-  const allowed = DEAL_TRANSACTION_KEYS;
+  const pipelineImport = req.body?.mode === 'pipeline-import';
+  const allowed = pipelineImport ? PIPELINE_TRANSACTION_KEYS : DEAL_TRANSACTION_KEYS;
   if (!writes.length || writes.length > 12 || writes.some((row) => !allowed.has(cleanKey(row?.key)) || typeof row?.value !== 'string')) {
     return res.status(400).json({ error: 'bad_transaction' });
   }
   const dealId = String(req.body?.dealId || '');
   const operationId = String(req.body?.operationId || '');
   const expectedRevision = req.body?.expectedRevision;
-  if (!dealId || !operationId || expectedRevision === undefined) return res.status(400).json({ error: 'revision_required' });
+  if (!operationId || (!pipelineImport && (!dealId || expectedRevision === undefined))) {
+    return res.status(400).json({ error: 'revision_required' });
+  }
   // Idempotency is checked before the revision: a retry necessarily carries
   // the original, now-old revision and must recover the first successful
   // operation rather than report a false editing conflict. A later failure
@@ -259,14 +262,14 @@ app.post('/api/transaction', express.json({ limit: '25mb' }), async (req, res, n
         if (req.user.role !== 'admin' && removesRecords(row.key, current, row.value)) {
           const error = new Error('admin_only'); error.code = 'ADMIN_ONLY'; throw error;
         }
-        if (row.key === 'crm:deals:v1') {
+        if (!pipelineImport && row.key === 'crm:deals:v1') {
           const deals = current ? JSON.parse(current) : [];
           const deal = Array.isArray(deals) ? deals.find((item) => item.id === dealId) : null;
           if (!deal || Number(deal.revision || 1) !== Number(expectedRevision)) {
             const error = new Error('stale_deal'); error.code = 'STALE_DEAL'; throw error;
           }
         }
-        if (row.key === 'crm:activities:v1') {
+        if (!pipelineImport && row.key === 'crm:activities:v1') {
           const activities = current ? JSON.parse(current) : [];
           if (Array.isArray(activities) && activities.some((item) => item.operationId === operationId)) {
             const error = new Error('duplicate_operation'); error.code = 'DUPLICATE_OPERATION'; throw error;

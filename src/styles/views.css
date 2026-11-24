@@ -2242,3 +2242,258 @@ a.qualification-row:hover {
     grid-row: 2;
   }
 }
+
+
+/* ---------- Full-pipeline XLSX import ---------- */
+
+.pipeline-import-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pipeline-import-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.pipeline-import-intro span {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.pipeline-import-options {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.pipeline-import-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pipeline-import-control .field-hint {
+  margin: 0;
+  font-weight: 400;
+}
+
+.pipeline-clear-blanks {
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  line-height: 1.45;
+}
+
+.pipeline-clear-blanks input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.pipeline-import-section {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.pipeline-import-section > summary {
+  padding: 12px 14px;
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.pipeline-import-section > :not(summary) {
+  margin-inline: 14px;
+}
+
+.pipeline-import-section > :last-child {
+  margin-bottom: 14px;
+}
+
+.pipeline-import-fields {
+  max-height: 430px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.pipeline-dictionary-group {
+  padding-block: 10px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pipeline-dictionary-group h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.pipeline-dictionary-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.8fr) auto minmax(180px, 1.2fr);
+  align-items: center;
+  gap: 8px;
+  padding-block: 5px;
+  font-size: 13px;
+}
+
+.pipeline-payment-types {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.pipeline-money-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.pipeline-money-columns span {
+  padding: 5px 8px;
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.pipeline-import-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pipeline-import-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.pipeline-import-summary span {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.pipeline-import-summary strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pipeline-import-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pipeline-import-issues h3,
+.pipeline-import-report-errors h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.pipeline-import-issue {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--bad, #c23a2b) 30%, var(--hairline));
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.pipeline-import-error {
+  display: grid;
+  gap: 7px;
+  margin-top: 7px;
+  color: var(--bad, #c23a2b);
+  font-size: 13px;
+}
+
+.pipeline-preview-table {
+  max-height: 430px;
+  overflow: auto;
+}
+
+.pipeline-preview-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.pipeline-preview-table td {
+  vertical-align: top;
+  font-size: 12.5px;
+}
+
+.import-row-error {
+  background: color-mix(in srgb, var(--bad, #c23a2b) 5%, var(--surface));
+}
+
+.pipeline-import-actions {
+  position: sticky;
+  bottom: -22px;
+  z-index: 2;
+  margin: 0 -4px;
+  padding: 12px 4px 0;
+  background: var(--surface);
+}
+
+.pipeline-import-report-errors {
+  max-height: 260px;
+  overflow-y: auto;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+@media (min-width: 640px) {
+  .modal-panel.pipeline-import {
+    max-width: 1080px;
+  }
+
+  .pipeline-import-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pipeline-import-summary {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .pipeline-dictionary-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding-block: 9px;
+  }
+
+  .pipeline-dictionary-row > .muted {
+    display: none;
+  }
+
+  .pipeline-payment-types {
+    grid-template-columns: 1fr;
+  }
+
+  .pipeline-import-actions {
+    bottom: calc(-20px - var(--safe-b));
+  }
+}
